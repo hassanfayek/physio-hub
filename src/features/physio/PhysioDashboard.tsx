@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { LayoutDashboard, Users, Calendar, Dumbbell, Plus, ChevronDown, ChevronRight, Pencil, LogOut, ArrowLeft, Receipt, BookOpen, Wifi, Stethoscope, Sparkles, UserCog, Menu, X, Trash2, ChartColumn, Inbox } from "lucide-react";
+import { LayoutDashboard, Users, Calendar, Dumbbell, Plus, ChevronDown, ChevronRight, Pencil, LogOut, ArrowLeft, Receipt, Wifi, Sparkles, UserCog, Menu, X, Trash2, ChartColumn, Inbox } from "lucide-react";
 import { useLang } from "../../contexts/LanguageContext";
 import { doc, getDoc, getDocs, deleteDoc, updateDoc, serverTimestamp, collection, query, where } from "firebase/firestore";
 import { db } from "../../firebase";
@@ -32,8 +32,6 @@ import AddPhysioModal from "../../components/AddPhysioModal";
 import NotificationPanel from "../../components/NotificationPanel";
 import { createPortal } from "react-dom";
 import ClinicBillingPage from "./ClinicBillingPage";
-import TreatmentProtocolsPage from "../protocols/TreatmentProtocolsPage";
-import DiagnosisTemplatesPage from "../diagnoses/DiagnosisTemplatesPage";
 import OnlineServicesPage from "../rehab/OnlineServicesPage";
 import LoyaltyClubPage from "../loyalty/LoyaltyClubPage";
 import BusinessAnalyticsPage from "../analytics/BusinessAnalyticsPage";
@@ -48,7 +46,7 @@ import { runBackgroundScan, subscribeToPackageAlerts } from "../../services/noti
 
 // ─── Tab definitions ──────────────────────────────────────────────────────────
 
-type Tab = "overview" | "patients" | "people" | "schedule" | "exercises" | "billing" | "protocols" | "online-services" | "diagnoses" | "loyalty" | "staff" | "analytics" | "frontdesk";
+type Tab = "overview" | "patients" | "people" | "schedule" | "exercises" | "billing" | "online-services" | "loyalty" | "staff" | "analytics" | "frontdesk";
 
 interface TabDef {
   id:    Tab;
@@ -62,9 +60,7 @@ function IconPatients()  { return <Users size={18} strokeWidth={1.8} color="curr
 function IconSchedule()  { return <Calendar size={18} strokeWidth={1.8} color="currentColor" />; }
 function IconExercises() { return <Dumbbell size={18} strokeWidth={1.8} color="currentColor" />; }
 function IconBilling()   { return <Receipt size={18} strokeWidth={1.8} color="currentColor" />; }
-function IconProtocols() { return <BookOpen size={18} strokeWidth={1.8} color="currentColor" />; }
 function IconRehab()      { return <Wifi         size={18} strokeWidth={1.8} color="currentColor" />; }
-function IconDiagnoses() { return <Stethoscope  size={18} strokeWidth={1.8} color="currentColor" />; }
 function IconAdd()       { return <Plus size={14} strokeWidth={2.5} color="currentColor" />; }
 
 // ─── Team tab (manager only) ─────────────────────────────────────────────────
@@ -1499,8 +1495,6 @@ export default function PhysioDashboard() {
     ...(!isSecretary ? [{ id: "exercises" as Tab, label: t("nav.exercises.lib"), icon: <IconExercises /> }] : []),
     ...(isManager    ? [{ id: "billing"   as Tab, label: "Billing",              icon: <IconBilling /> }]   : []),
     ...(isManager    ? [{ id: "analytics" as Tab, label: "Business Analytics",   icon: <ChartColumn size={18} strokeWidth={1.8} color="currentColor" /> }] : []),
-    ...(!isSecretary ? [{ id: "protocols" as Tab, label: "Protocols",            icon: <IconProtocols /> }] : []),
-    ...(isManager    ? [{ id: "diagnoses" as Tab, label: "Diagnoses",            icon: <IconDiagnoses /> }] : []),
     ...((isManager || isSenior) ? [{ id: "online-services" as Tab, label: "Online Services", icon: <IconRehab /> }] : []),
     ...((isManager || isSecretary) ? [{ id: "loyalty" as Tab, label: "Loyalty Club", icon: <Sparkles size={18} strokeWidth={1.8} color="currentColor" /> }] : []),
     ...((isManager || isSecretary) ? [{ id: "staff" as Tab, label: "Staff", icon: <UserCog size={18} strokeWidth={1.8} color="currentColor" /> }] : []),
@@ -1992,12 +1986,6 @@ export default function PhysioDashboard() {
                 {activeTab === "billing"   && isManager   && <ClinicBillingPage />}
                 {activeTab === "analytics" && isManager   && <BusinessAnalyticsPage />}
                 {activeTab === "frontdesk" && (isManager || isSecretary) && <FrontDeskPage />}
-                {activeTab === "protocols" && !isSecretary && (
-                  <TreatmentProtocolsPage physioId={physio.uid} isManager={isManager} />
-                )}
-                {activeTab === "diagnoses" && !isSecretary && (
-                  <DiagnosisTemplatesPage physioId={physio.uid} isManager={isManager} />
-                )}
                 {activeTab === "online-services" && (isManager || isSenior) && (
                   <OnlineServicesPage
                     physioId={physio.uid}
