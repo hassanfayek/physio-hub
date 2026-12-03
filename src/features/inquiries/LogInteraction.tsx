@@ -7,7 +7,7 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import { X, Phone, MessageCircle, User } from "lucide-react";
 import { logLeadInteraction, clinicNow, LEAD_LOSS_REASONS, DEFAULT_CLOSE_REASON, type LeadInteraction } from "../../services/businessService";
-import type { LeadView } from "./leadLogic";
+import { contactLabel, type LeadView } from "./leadLogic";
 import { addDaysTo, type Staff } from "./shared";
 
 export default function LogInteraction({ view, me, onClose }: { view: LeadView; me: Staff | null; onClose: () => void }) {
@@ -38,7 +38,7 @@ export default function LogInteraction({ view, me, onClose }: { view: LeadView; 
     <div className="iq-overlay" onClick={() => !busy && onClose()}>
       <div className="iq-modal iq-narrow" onClick={(e) => e.stopPropagation()}>
         <div className="iq-modal-head"><b>Log interaction</b><button className="iq-x" onClick={onClose}><X size={16} /></button></div>
-        <div className="iq-sub">{lead.name || "Unnamed"} · {lead.phone} · attempt #{lead.interactions.length + 1}</div>
+        <div className="iq-sub">{lead.name || "Unnamed"} · {contactLabel(lead)} · attempt #{lead.interactions.length + 1}</div>
 
         <div className="iq-seg">
           {([["call", "Call", Phone], ["message", "Message", MessageCircle], ["in_person", "In person", User]] as const).map(([v, l, Icon]) => (

@@ -389,7 +389,8 @@ export interface Lead {
   campaign:  string;
   service:   string;
   name:      string;
-  phone:     string;   // as typed (string, leading zero kept)
+  phone:     string;   // as typed (string, leading zero kept); "" until the client shares it
+  username?: string;   // WhatsApp/Instagram username when the number is hidden (no "@")
   note:      string;
   status:    string;   // LEAD_STATUSES value (manual part of the lifecycle)
   closeReason: string; // LEAD_LOSS_REASONS / LEAD_INVALID_REASONS value when closed
@@ -413,6 +414,7 @@ export function docToLead(id: string, d: Record<string, unknown>): Lead {
     service:   (d.service   as string) ?? "",
     name:      (d.name      as string) ?? "",
     phone:     String((d.phone as string) ?? ""),
+    username:  (d.username  as string) ?? "",
     note:      (d.note      as string) ?? "",
     status:    LEGACY_LEAD_STATUS[raw] ?? raw,
     closeReason: (d.closeReason as string) ?? (raw === "not_interested" ? "not_interested" : ""),

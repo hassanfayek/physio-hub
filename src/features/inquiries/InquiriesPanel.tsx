@@ -14,7 +14,7 @@ import {
   subscribeToLeads, clinicNow, labelFor, LEAD_SOURCES, LEAD_CHANNELS, LEAD_SERVICES, LEAD_LOSS_REASONS, LEAD_INVALID_REASONS, LOST_LIKE_STATUSES, type Lead,
 } from "../../services/businessService";
 import { presetRanges, inRange, type PresetKey, type AAppt, type Range } from "../analytics/metrics";
-import { deriveLead, inQueue, byQueue, fmtShort, STAGE_LABEL, type LeadView, type QueueFilter, type Stage } from "./leadLogic";
+import { deriveLead, inQueue, byQueue, fmtShort, STAGE_LABEL, contactLabel, missingPhone, normUsername, type LeadView, type QueueFilter, type Stage } from "./leadLogic";
 import InquiryForm from "./InquiryForm";
 import LogInteraction from "./LogInteraction";
 import InquiryDetail from "./InquiryDetail";
@@ -143,7 +143,7 @@ function Queue({ views, me, onOpen, onLog }: { views: LeadView[]; me: Staff | nu
               <div className="iq-qmain">
                 <div className="iq-qname">{v.lead.name || "Unnamed"} <span className={`iq-stage s-${v.stage}`}>{STAGE_LABEL[v.stage]}</span></div>
                 <div className="iq-qmeta">
-                  {v.lead.phone} · {labelFor(LEAD_SOURCES, v.lead.source, "Unknown")} via {labelFor(LEAD_CHANNELS, v.lead.channel, "?")} · {fmtShort(v.lead.date)}
+                  {contactLabel(v.lead)} {missingPhone(v.lead) && <span className="iq-nophone" title="WhatsApp hid the number — edit the inquiry to add it when they send it">no phone yet</span>} · {labelFor(LEAD_SOURCES, v.lead.source, "Unknown")} via {labelFor(LEAD_CHANNELS, v.lead.channel, "?")} · {fmtShort(v.lead.date)}
                   {v.attempts > 0 && <> · {v.attempts} attempt{v.attempts === 1 ? "" : "s"}, last {fmtShort(v.lastContactAt)}</>}
                   {v.lead.assignedName && <> · {v.lead.assignedName}</>}
                 </div>
@@ -235,7 +235,7 @@ function Records({ views, onOpen, onLog }: { views: LeadView[]; onOpen: (id: str
   const [page, setPage] = useState(0);
   const nq = q.trim().toLowerCase(), qd = q.replace(/\D/g, "");
   const list = views
-    .filter((v) => !nq || v.lead.name.toLowerCase().includes(nq) || v.lead.note.toLowerCase().includes(nq) || (qd.length >= 3 && v.lead.phone.replace(/\D/g, "").includes(qd)))
+    .filter((v) => !nq || v.lead.name.toLowerCase().includes(nq) || v.lead.note.toLowerCase().includes(nq) || (qd.length >= 3 && v.lead.phone.replace(/\D/g, "").includes(qd)) || (nq.length >= 2 && normUsername(v.lead.username ?? "").includes(normUsername(nq))))
     .sort((a, b) => `${b.lead.date}${b.lead.time}`.localeCompare(`${a.lead.date}${a.lead.time}`));
   const pages = Math.max(1, Math.ceil(list.length / PAGE));
   const cur = Math.min(page, pages - 1);
@@ -252,7 +252,7 @@ function Records({ views, onOpen, onLog }: { views: LeadView[]; onOpen: (id: str
               <tr key={v.lead.id} onClick={() => onOpen(v.lead.id)}>
                 <td>{fmtShort(`${v.lead.date}${v.lead.time ? `T${v.lead.time}` : ""}`)}</td>
                 <td>{v.lead.name || "—"}{v.reactivation && <span className="iq-badge">repeat</span>}</td>
-                <td>{v.lead.phone}</td>
+                <td>{contactLabel(v.lead)} {missingPhone(v.lead) && <span className="iq-nophone" title="WhatsApp hid the number — edit the inquiry to add it when they send it">no phone yet</span>}</td>
                 <td>{labelFor(LEAD_SOURCES, v.lead.source, "Unknown")}{v.lead.campaign && <div className="iq-muted">{v.lead.campaign}</div>}</td>
                 <td>{labelFor(LEAD_CHANNELS, v.lead.channel, "—")}</td>
                 <td>{v.lead.service || "—"}</td>
@@ -271,7 +271,7 @@ function Records({ views, onOpen, onLog }: { views: LeadView[]; onOpen: (id: str
         <div className="iq-cards iq-mobile">{rows.map((v) => (
           <div key={v.lead.id} className="iq-card" onClick={() => onOpen(v.lead.id)}>
             <div className="iq-qname">{v.lead.name || "Unnamed"} <span className={`iq-stage s-${v.stage}`}>{STAGE_LABEL[v.stage]}</span></div>
-            <div className="iq-qmeta">{v.lead.phone} · {fmtShort(v.lead.date)} · {labelFor(LEAD_SOURCES, v.lead.source, "Unknown")} via {labelFor(LEAD_CHANNELS, v.lead.channel, "?")}</div>
+            <div className="iq-qmeta">{contactLabel(v.lead)} {missingPhone(v.lead) && <span className="iq-nophone" title="WhatsApp hid the number — edit the inquiry to add it when they send it">no phone yet</span>} · {fmtShort(v.lead.date)} · {labelFor(LEAD_SOURCES, v.lead.source, "Unknown")} via {labelFor(LEAD_CHANNELS, v.lead.channel, "?")}</div>
             {closeReasonOf(v) && <div className="iq-qmeta iq-reason">Reason: {closeReasonOf(v)}</div>}
             <div className="iq-qmeta">{v.attempts} attempt{v.attempts === 1 ? "" : "s"}{v.lastContactAt && <> · last {fmtShort(v.lastContactAt)}</>}{v.lead.assignedName && <> · {v.lead.assignedName}</>}</div>
             <div className="iq-card-foot">
@@ -383,6 +383,9 @@ const CSS = `
 .iq-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: #5a5550; margin-bottom: 10px; }
 .iq-field input, .iq-field select, .iq-field textarea { border: 1.5px solid #e5e0d8; border-radius: 9px; padding: 8px 10px; font-family: inherit; font-size: 13.5px; font-weight: 400; background: #fff; min-width: 0; }
 .iq-grid .iq-field { margin-bottom: 0; }
+.iq-opt { font-style: normal; font-weight: 500; color: #9a9590; }
+.iq-hint { font-size: 11.5px; color: #9a9590; margin: -2px 0 10px; }
+.iq-nophone { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 100px; background: #fef3c7; color: #92400e; white-space: nowrap; vertical-align: 1px; }
 .iq-err { color: #b91c1c; font-size: 12.5px; margin: 6px 0; }
 .iq-hint { font-size: 12.5px; color: #78350f; background: #fffbeb; border-radius: 8px; padding: 6px 9px; margin-bottom: 8px; }
 .iq-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }

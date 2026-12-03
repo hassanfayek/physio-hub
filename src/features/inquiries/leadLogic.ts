@@ -141,6 +141,29 @@ export const byQueue = (a: LeadView, b: LeadView) => {
   return ra - rb || ka.localeCompare(kb);
 };
 
+// ─── Contact (phone or username) ─────────────────────────────────────────────
+// WhatsApp can hide a client's number behind a username, so an inquiry needs a
+// phone OR a username; the phone can be added later when the client sends it.
+
+/** "@Ahmed.k " → "ahmed.k" — comparable form of a username. */
+export const normUsername = (u: string) => u.trim().replace(/^@+/, "").replace(/\s+/g, "").toLowerCase();
+
+/** What to show where the phone normally goes. */
+export function contactLabel(l: Pick<Lead, "phone" | "username">): string {
+  if (l.phone) return l.phone;
+  const u = (l.username ?? "").trim().replace(/^@+/, "");
+  return u ? `@${u}` : "—";
+}
+
+export const missingPhone = (l: Pick<Lead, "phone" | "username">) => !l.phone.trim();
+
+/** Other inquiries already logged under the same username. */
+export function usernameMatches(username: string, leads: Lead[], excludeLeadId = ""): Lead[] {
+  const k = normUsername(username);
+  if (k.length < 2) return [];
+  return leads.filter((l) => l.id !== excludeLeadId && l.status !== "invalid" && normUsername(l.username ?? "") === k);
+}
+
 // ─── Duplicates ───────────────────────────────────────────────────────────────
 
 export interface PhoneMatches<P> { leads: Lead[]; patients: P[] }

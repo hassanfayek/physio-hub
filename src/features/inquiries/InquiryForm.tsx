@@ -1,6 +1,7 @@
 // FILE: src/features/inquiries/InquiryForm.tsx
 // Fast inquiry form for use during a call or while replying on WhatsApp.
-// Required: phone, date/time, source, channel, status. Everything else optional;
+// Required: phone OR WhatsApp username (WhatsApp can hide the number — add it
+// later when the client sends it), date/time, source, channel, status. Everything else optional;
 // the reason field only appears when the status is a closed one.
 
 import DateTimeInput12 from "../../components/DateTimeInput12";
@@ -13,7 +14,7 @@ import {
   LEAD_SOURCES, LEAD_CHANNELS, LEAD_SERVICES, LEAD_STATUSES, LEAD_LOSS_REASONS, LEAD_INVALID_REASONS, CLOSED_LEAD_STATUSES,
   type Lead,
 } from "../../services/businessService";
-import { phoneMatches, fmtShort } from "./leadLogic";
+import { phoneMatches, usernameMatches, fmtShort } from "./leadLogic";
 import { addDaysTo, type Staff } from "./shared";
 
 interface Props {
@@ -31,6 +32,7 @@ export default function InquiryForm({ existing, leads, patients, staff, me, camp
   const now = clinicNow();
   const [f, setF] = useState(() => ({
     phone: existing?.phone ?? "",
+    username: existing?.username ?? "",
     name: existing?.name ?? "",
     at: existing ? `${existing.date}T${existing.time || "00:00"}` : now,
     source: existing?.source || "",
@@ -51,19 +53,21 @@ export default function InquiryForm({ existing, leads, patients, staff, me, camp
   const closed = CLOSED_LEAD_STATUSES.includes(f.status);
   const reasons = f.status === "invalid" ? LEAD_INVALID_REASONS : LEAD_LOSS_REASONS;
   const dup = phoneMatches(f.phone, leads, patients, existing?.id ?? "");
-  const openDup = dup.leads.filter((l) => !CLOSED_LEAD_STATUSES.includes(l.status));
+  const openDup = [...dup.leads, ...usernameMatches(f.username, leads, existing?.id ?? "").filter((l) => !dup.leads.includes(l))]
+    .filter((l) => !CLOSED_LEAD_STATUSES.includes(l.status));
 
   const save = async () => {
     const phone = f.phone.trim();
-    if (!phone) return setErr("Phone number is required.");
-    if (!/^[+\d][\d\s\-()]{5,}$/.test(phone)) return setErr("Enter a valid phone number.");
+    const username = f.username.trim().replace(/^@+/, "");
+    if (!phone && !username) return setErr("Enter a phone number or a WhatsApp username.");
+    if (phone && !/^[+\d][\d\s\-()]{5,}$/.test(phone)) return setErr("Enter a valid phone number.");
     if (!f.at || f.at.slice(0, 10) > now.slice(0, 10)) return setErr("Inquiry date can't be in the future.");
     if (!f.source) return setErr("Choose where they heard about us (or Unknown).");
     if (!f.channel) return setErr("Choose how they contacted us.");
     setBusy(true); setErr(null);
     const assignee = staff.find((s) => s.uid === f.assignedTo);
     const payload = {
-      date: f.at.slice(0, 10), time: f.at.slice(11, 16), phone, name: f.name.trim(), source: f.source, channel: f.channel,
+      date: f.at.slice(0, 10), time: f.at.slice(11, 16), phone, username, name: f.name.trim(), source: f.source, channel: f.channel,
       status: f.status, closeReason: closed ? f.closeReason : "", service: f.service, campaign: f.campaign.trim(), note: f.note.trim(),
       assignedTo: f.assignedTo, assignedName: assignee?.name ?? "", nextFollowUpAt: closed ? "" : f.nextFollowUpAt, patientId: f.patientId,
     };
@@ -78,16 +82,19 @@ export default function InquiryForm({ existing, leads, patients, staff, me, camp
         <div className="iq-modal-head"><b>{existing ? "Edit inquiry" : "New inquiry"}</b><button className="iq-x" onClick={onClose}><X size={16} /></button></div>
 
         <div className="iq-grid">
-          <label className="iq-field"><span>Phone *</span>
+          <label className="iq-field"><span>Phone {f.username.trim() ? <em className="iq-opt">(add when they send it)</em> : "*"}</span>
             <input inputMode="tel" autoFocus={!existing} value={f.phone} placeholder="01xxxxxxxxx" onChange={(e) => set("phone", e.target.value)} /></label>
+          <label className="iq-field"><span>WhatsApp username {f.phone.trim() ? <em className="iq-opt">(optional)</em> : "*"}</span>
+            <input value={f.username} placeholder="@username" autoCapitalize="none" autoCorrect="off" spellCheck={false} onChange={(e) => set("username", e.target.value)} /></label>
           <label className="iq-field"><span>Name</span><input value={f.name} onChange={(e) => set("name", e.target.value)} /></label>
         </div>
+        <div className="iq-hint">Phone or username — at least one. If WhatsApp hides the number, save the username now and edit the inquiry to add the phone later.</div>
 
         {(openDup.length > 0 || dup.patients.length > 0) && (
           <div className="iq-warn"><AlertTriangle size={14} />
             <div>
               {dup.patients.length > 0 && <div>This phone belongs to patient <b>{dup.patients.map((p) => `${p.firstName} ${p.lastName}`).join(", ")}</b>. Saving logs a repeat inquiry for an existing patient{!f.patientId && <> <button className="iq-link" onClick={() => set("patientId", dup.patients[0].uid)}>Link it to {dup.patients[0].firstName}</button></>}{f.patientId && " (linked)"}.</div>}
-              {openDup.length > 0 && <div>Open inquir{openDup.length === 1 ? "y" : "ies"} with this phone: {openDup.map((l) => (
+              {openDup.length > 0 && <div>Open inquir{openDup.length === 1 ? "y" : "ies"} with this phone or username: {openDup.map((l) => (
                 <button key={l.id} className="iq-link" onClick={() => onOpenLead(l.id)}>{fmtShort(l.date)}{l.name ? ` · ${l.name}` : ""}</button>
               ))}. You can still save a separate inquiry if this is a new request.</div>}
             </div>

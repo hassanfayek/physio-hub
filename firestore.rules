@@ -284,8 +284,12 @@ service cloud.firestore {
     // Front-desk inquiry log (may hold a name/phone) — manager + secretary only.
     match /leads/{docId} {
       allow read, update, delete: if isManager() || isSecretary();
+      // Needs a phone OR a WhatsApp username (WhatsApp may hide the number;
+      // the phone is added later by editing the inquiry).
       allow create: if (isManager() || isSecretary())
-        && request.resource.data.phone is string && request.resource.data.phone.size() > 0;
+        && request.resource.data.phone is string
+        && (request.resource.data.phone.size() > 0
+            || (request.resource.data.get('username', '') is string && request.resource.data.get('username', '').size() > 0));
     }
 
     // Dated log of package paidAmount changes — written by whoever edits a

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { deriveLead, inQueue, byQueue, phoneMatches } from "./leadLogic";
+import { deriveLead, inQueue, byQueue, phoneMatches, contactLabel, usernameMatches, normUsername } from "./leadLogic";
 import type { Lead } from "../../services/businessService";
 import type { AAppt } from "../analytics/metrics";
 
@@ -99,5 +99,19 @@ describe("duplicates", () => {
     expect(m.leads.map((l) => l.id)).toEqual(["a"]);
     expect(m.patients).toHaveLength(1);
     expect(phoneMatches("123", leads, []).leads).toEqual([]);
+  });
+  it("matches usernames regardless of @, case and spaces", () => {
+    const leads = [lead({ id: "a", phone: "", username: "Ahmed.K" }), lead({ id: "b", phone: "", username: "ahmed.k", status: "invalid" }), lead({ id: "c", username: "mona" })];
+    expect(normUsername(" @Ahmed.K ")).toBe("ahmed.k");
+    expect(usernameMatches("@ahmed.k", leads, "x").map((l) => l.id)).toEqual(["a"]);
+    expect(usernameMatches("a", leads)).toEqual([]);
+  });
+});
+
+describe("contact label", () => {
+  it("shows the phone, else @username, else a dash", () => {
+    expect(contactLabel({ phone: "0100", username: "x" })).toBe("0100");
+    expect(contactLabel({ phone: "", username: "@ahmed" })).toBe("@ahmed");
+    expect(contactLabel({ phone: "", username: "" })).toBe("—");
   });
 });
